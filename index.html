@@ -413,6 +413,11 @@
             `
           : "";
 
+        let longestWord = "";
+        if (data.valid.length > 0) {
+          longestWord = data.valid.reduce((a, b) => a.length >= b.length ? a : b);
+        }
+
         return `
                 <div class="card">
                     <h2>${name}'s Results</h2>
@@ -423,6 +428,12 @@
                         <span class="stat-badge badge-warning">${data.duplicates.length} Duplicates</span>
                         ${isMultiplayer ? `<span class="stat-badge badge-info" id="p${playerNum}UniqueBadge">${uniqueCount} Unique</span>` : ""}
                     </div>
+
+                    ${longestWord ? `
+                    <div style="margin-top: 1rem; padding: 0.75rem; background: #e0e7ff; color: #3730a3; border-radius: 4px; border-left: 4px solid var(--primary);">
+                        <strong>Longest Word:</strong> <span style="font-family: monospace; font-size: 1.1em;">${longestWord.toUpperCase()}</span> <em>(${longestWord.length} letters)</em>
+                    </div>
+                    ` : ""}
 
                     ${uniqueHTML}
 
