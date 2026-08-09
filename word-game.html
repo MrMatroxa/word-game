@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Word Game Validator</title>
+    <style>
+      :root {
+        --primary: #4f46e5;
+        --primary-hover: #4338ca;
+        --bg: #f3f4f6;
+        --card: #ffffff;
+        --text: #1f2937;
+        --border: #e5e7eb;
+        --success: #10b981;
+        --error: #ef4444;
+        --warning: #f59e0b;
+      }
+
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background-color: var(--bg);
+        color: var(--text);
+        margin: 0;
+        padding: 2rem;
+        line-height: 1.5;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        text-align: center;
+        margin-bottom: 2rem;
+      }
+
+      .card {
+        background: var(--card);
+        padding: 1.5rem;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        margin-bottom: 1.5rem;
+      }
+
+      .input-group {
+        margin-bottom: 1rem;
+      }
+
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+      }
+
+      input[type="text"],
+      textarea {
+        width: 100%;
+        padding: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        font-family: inherit;
+        box-sizing: border-box;
+      }
+
+      textarea {
+        height: 200px;
+        resize: vertical;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      @media (min-width: 768px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      button {
+        background-color: var(--primary);
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: 4px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        width: 100%;
+        transition: background-color 0.2s;
+      }
+
+      button:hover {
+        background-color: var(--primary-hover);
+      }
+
+      .copy-btn {
+        background-color: var(--success);
+        margin-top: 1rem;
+        font-size: 0.875rem;
+        padding: 0.5rem 1rem;
+      }
+
+      .copy-btn:hover {
+        background-color: #059669;
+      }
+
+      .results {
+        margin-top: 2rem;
+        display: none;
+      }
+
+      .stat-badge {
+        display: inline-block;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin-right: 0.5rem;
+        margin-bottom: 0.5rem;
+      }
+
+      .badge-success {
+        background: #d1fae5;
+        color: #065f46;
+      }
+      .badge-error {
+        background: #fee2e2;
+        color: #991b1b;
+      }
+      .badge-warning {
+        background: #fef3c7;
+        color: #92400e;
+      }
+      .badge-info {
+        background: #dbeafe;
+        color: #1e40af;
+      }
+
+      .word-list {
+        background: var(--bg);
+        padding: 1rem;
+        border-radius: 4px;
+        font-family: monospace;
+        font-size: 0.9rem;
+        max-height: 150px;
+        overflow-y: auto;
+        white-space: pre-wrap;
+      }
+
+      h3 {
+        margin-top: 1.5rem;
+        margin-bottom: 0.5rem;
+        font-size: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Anagram Word Validator</h1>
+
+      <div class="card">
+        <label for="baseWord">Long Word (The base word):</label>
+        <input
+          type="text"
+          id="baseWord"
+          placeholder="e.g. pretpulksteņrādītājvirziens"
+        />
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="input-group">
+            <label for="p1Name">Player 1 Name:</label>
+            <input type="text" id="p1Name" value="Player 1" />
+          </div>
+          <div class="input-group">
+            <label for="p1Words">Word List:</label>
+            <textarea
+              id="p1Words"
+              placeholder="Paste your list here..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="input-group">
+            <label for="p2Name">Player 2 Name (Optional):</label>
+            <input type="text" id="p2Name" value="Player 2" />
+          </div>
+          <div class="input-group">
+            <label for="p2Words">Word List:</label>
+            <textarea
+              id="p2Words"
+              placeholder="Paste friend's list here..."
+            ></textarea>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="runValidation()">Validate Lists</button>
+
+      <div id="results" class="results grid">
+        <!-- Results will be injected here -->
+      </div>
+    </div>
+
+    <script>
+      // Count character frequency in a word
+      function getCharCounts(word) {
+        const counts = {};
+        for (let char of word.toLowerCase().trim()) {
+          counts[char] = (counts[char] || 0) + 1;
+        }
+        return counts;
+      }
+
+      // Check if a word can be made from the base characters
+      function isValidWord(word, baseCounts) {
+        const wordCounts = getCharCounts(word);
+        for (let char in wordCounts) {
+          if (!baseCounts[char] || wordCounts[char] > baseCounts[char]) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // Process a raw text list into categories
+      function processList(rawText, baseCounts) {
+        // Split by newlines, commas, or spaces, then trim and filter empty strings
+        const words = rawText
+          .split(/[\n, ]+/)
+          .map((w) => w.trim().toLowerCase())
+          .filter((w) => w.length > 0);
+
+        const valid = [];
+        const invalid = [];
+        const duplicates = [];
+        const seen = new Set();
+
+        words.forEach((word) => {
+          if (seen.has(word)) {
+            duplicates.push(word);
+          } else {
+            seen.add(word);
+            if (isValidWord(word, baseCounts)) {
+              valid.push(word);
+            } else {
+              invalid.push(word);
+            }
+          }
+        });
+
+        return { valid, invalid, duplicates };
+      }
+
+      function copyToClipboard(elementId) {
+        const text = document.getElementById(elementId).innerText;
+        navigator.clipboard.writeText(text).then(() => {
+          alert("Clean list copied to clipboard!");
+        });
+      }
+
+      function generateResultHTML(playerNum, name, data, uniqueWords = []) {
+        const hasUnique = uniqueWords.length > 0;
+        const uniqueHTML = hasUnique
+          ? `
+                <h3>Unique Valid Words (${uniqueWords.length})</h3>
+                <div class="word-list">${uniqueWords.join("\n")}</div>
+            `
+          : "";
+
+        return `
+                <div class="card">
+                    <h2>${name}'s Results</h2>
+                    
+                    <div>
+                        <span class="stat-badge badge-success">${data.valid.length} Valid</span>
+                        <span class="stat-badge badge-error">${data.invalid.length} Invalid</span>
+                        <span class="stat-badge badge-warning">${data.duplicates.length} Duplicates</span>
+                        ${hasUnique ? `<span class="stat-badge badge-info">${uniqueWords.length} Unique</span>` : ""}
+                    </div>
+
+                    ${uniqueHTML}
+
+                    <h3>All Valid Words (${data.valid.length})</h3>
+                    <div class="word-list" id="p${playerNum}Clean">${data.valid.join("\n")}</div>
+                    ${data.valid.length > 0 ? `<button class="copy-btn" onclick="copyToClipboard('p${playerNum}Clean')">Copy Clean List</button>` : ""}
+
+                    ${
+                      data.invalid.length > 0
+                        ? `
+                        <h3>Invalid Words (Wrong/Extra Letters)</h3>
+                        <div class="word-list" style="color: #ef4444;">${data.invalid.join("\n")}</div>
+                    `
+                        : ""
+                    }
+
+                    ${
+                      data.duplicates.length > 0
+                        ? `
+                        <h3>Duplicates Removed</h3>
+                        <div class="word-list" style="color: #f59e0b;">${data.duplicates.join("\n")}</div>
+                    `
+                        : ""
+                    }
+                </div>
+            `;
+      }
+
+      function runValidation() {
+        const baseWord = document.getElementById("baseWord").value;
+        const p1Name = document.getElementById("p1Name").value || "Player 1";
+        const p2Name = document.getElementById("p2Name").value || "Player 2";
+        const p1Text = document.getElementById("p1Words").value;
+        const p2Text = document.getElementById("p2Words").value;
+
+        if (!baseWord.trim()) {
+          alert("Please enter a Base Word first!");
+          return;
+        }
+
+        const baseCounts = getCharCounts(baseWord);
+        const p1Data = processList(p1Text, baseCounts);
+        const p2Data = processList(p2Text, baseCounts);
+
+        const resultsContainer = document.getElementById("results");
+        resultsContainer.style.display = "grid";
+        resultsContainer.innerHTML = "";
+
+        // If only player 1 has input
+        if (p1Text.trim() && !p2Text.trim()) {
+          resultsContainer.style.gridTemplateColumns = "1fr";
+          resultsContainer.innerHTML = generateResultHTML(1, p1Name, p1Data);
+        }
+        // If both players have input
+        else if (p1Text.trim() && p2Text.trim()) {
+          resultsContainer.style.gridTemplateColumns =
+            window.innerWidth > 768 ? "1fr 1fr" : "1fr";
+
+          // Calculate unique words
+          const p1Unique = p1Data.valid.filter(
+            (w) => !p2Data.valid.includes(w),
+          );
+          const p2Unique = p2Data.valid.filter(
+            (w) => !p1Data.valid.includes(w),
+          );
+
+          resultsContainer.innerHTML =
+            generateResultHTML(1, p1Name, p1Data, p1Unique) +
+            generateResultHTML(2, p2Name, p2Data, p2Unique);
+        }
+      }
+    </script>
+  </body>
+</html>
