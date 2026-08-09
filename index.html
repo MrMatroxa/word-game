@@ -160,9 +160,137 @@
         margin-bottom: 0.5rem;
         font-size: 1rem;
       }
+
+      .winner-announcement {
+        text-align: center;
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: var(--primary);
+        margin-top: 0;
+        margin-bottom: 1.5rem;
+        display: none;
+        grid-column: 1 / -1;
+        animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+
+      @keyframes popIn {
+        0% { transform: scale(0.5); opacity: 0; }
+        100% { transform: scale(1); opacity: 1; }
+      }
+
+      .toggle-container {
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        justify-content: center;
+      }
+
+      .toggle-container label {
+        margin-bottom: 0;
+        font-weight: normal;
+        cursor: pointer;
+      }
+
+      /* Modal Styles */
+      .modal-overlay {
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(0, 0, 0, 0.85);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 1000;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+      .modal-content {
+        background: white;
+        padding: 3rem;
+        border-radius: 12px;
+        text-align: center;
+        min-width: 400px;
+        box-shadow: 0 4px 30px rgba(0,0,0,0.3);
+        transform: scale(0.8);
+        transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      .modal-overlay.show {
+        opacity: 1;
+      }
+      .modal-overlay.show .modal-content {
+        transform: scale(1);
+      }
+      .modal-scores {
+        display: flex;
+        justify-content: space-around;
+        margin: 2rem 0;
+        gap: 2rem;
+      }
+      .score-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 150px;
+      }
+      .score-card h3 {
+        margin: 0 0 0.5rem 0;
+        color: var(--text);
+        font-size: 1.2rem;
+      }
+      .score-number {
+        font-size: 5rem;
+        font-weight: bold;
+        color: var(--primary);
+        line-height: 1;
+      }
+      .modal-announcement {
+        font-size: 2.5rem;
+        font-weight: bold;
+        color: var(--success);
+        margin-bottom: 2rem;
+        display: none;
+        animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      }
+      .modal-close {
+        background: var(--primary);
+        color: white;
+        border: none;
+        padding: 1rem 2rem;
+        border-radius: 8px;
+        font-size: 1.2rem;
+        font-weight: bold;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.1s;
+      }
+      .modal-close:hover {
+        background: var(--primary-hover);
+      }
+      .modal-close:active {
+        transform: scale(0.95);
+      }
     </style>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   </head>
   <body>
+    <!-- Modal Overlay -->
+    <div id="winnerModal" class="modal-overlay" style="display: none;">
+      <div class="modal-content">
+        <h2>Calculating Total Valid Words...</h2>
+        <div class="modal-scores">
+          <div class="score-card">
+            <h3 id="modalP1Name">Player 1</h3>
+            <div class="score-number" id="modalP1Score">0</div>
+          </div>
+          <div class="score-card">
+            <h3 id="modalP2Name">Player 2</h3>
+            <div class="score-number" id="modalP2Score">0</div>
+          </div>
+        </div>
+        <div id="modalAnnouncement" class="modal-announcement"></div>
+        <button id="modalCloseBtn" class="modal-close" style="display: none;" onclick="closeModal()">See Full Results</button>
+      </div>
+    </div>
+
     <div class="container">
       <h1>Anagram Word Validator</h1>
 
@@ -203,6 +331,11 @@
             ></textarea>
           </div>
         </div>
+      </div>
+
+      <div class="toggle-container">
+        <input type="checkbox" id="enableAnimation" checked />
+        <label for="enableAnimation">Enable winner animation (2 players)</label>
       </div>
 
       <button onclick="runValidation()">Validate Lists</button>
@@ -269,12 +402,14 @@
         });
       }
 
-      function generateResultHTML(playerNum, name, data, uniqueWords = []) {
-        const hasUnique = uniqueWords.length > 0;
-        const uniqueHTML = hasUnique
+      function generateResultHTML(playerNum, name, data, isMultiplayer = false, uniqueWords = []) {
+        const uniqueCount = uniqueWords.length;
+        const uniqueHTML = uniqueCount > 0
           ? `
-                <h3>Unique Valid Words (${uniqueWords.length})</h3>
-                <div class="word-list">${uniqueWords.join("\n")}</div>
+                <div id="p${playerNum}UniqueListContainer">
+                  <h3>Unique Valid Words (${uniqueCount})</h3>
+                  <div class="word-list">${uniqueWords.join("\n")}</div>
+                </div>
             `
           : "";
 
@@ -286,7 +421,7 @@
                         <span class="stat-badge badge-success">${data.valid.length} Valid</span>
                         <span class="stat-badge badge-error">${data.invalid.length} Invalid</span>
                         <span class="stat-badge badge-warning">${data.duplicates.length} Duplicates</span>
-                        ${hasUnique ? `<span class="stat-badge badge-info">${uniqueWords.length} Unique</span>` : ""}
+                        ${isMultiplayer ? `<span class="stat-badge badge-info" id="p${playerNum}UniqueBadge">${uniqueCount} Unique</span>` : ""}
                     </div>
 
                     ${uniqueHTML}
@@ -322,6 +457,8 @@
         const p2Name = document.getElementById("p2Name").value || "Player 2";
         const p1Text = document.getElementById("p1Words").value;
         const p2Text = document.getElementById("p2Words").value;
+        const animateToggle = document.getElementById("enableAnimation");
+        const doAnimate = animateToggle ? animateToggle.checked : false;
 
         if (!baseWord.trim()) {
           alert("Please enter a Base Word first!");
@@ -339,7 +476,7 @@
         // If only player 1 has input
         if (p1Text.trim() && !p2Text.trim()) {
           resultsContainer.style.gridTemplateColumns = "1fr";
-          resultsContainer.innerHTML = generateResultHTML(1, p1Name, p1Data);
+          resultsContainer.innerHTML = generateResultHTML(1, p1Name, p1Data, false);
         }
         // If both players have input
         else if (p1Text.trim() && p2Text.trim()) {
@@ -354,10 +491,125 @@
             (w) => !p1Data.valid.includes(w),
           );
 
-          resultsContainer.innerHTML =
-            generateResultHTML(1, p1Name, p1Data, p1Unique) +
-            generateResultHTML(2, p2Name, p2Data, p2Unique);
+          let html = generateResultHTML(1, p1Name, p1Data, true, p1Unique) +
+                     generateResultHTML(2, p2Name, p2Data, true, p2Unique);
+          
+          resultsContainer.innerHTML = html;
+
+          if (doAnimate) {
+             animateModalScores(p1Data.valid.length, p2Data.valid.length, p1Name, p2Name);
+          }
         }
+      }
+
+      function closeModal() {
+         const modal = document.getElementById("winnerModal");
+         modal.classList.remove("show");
+         setTimeout(() => { modal.style.display = "none"; }, 300);
+      }
+
+      function animateModalScores(p1Max, p2Max, p1Name, p2Name) {
+         const modal = document.getElementById("winnerModal");
+         const p1NameEl = document.getElementById("modalP1Name");
+         const p2NameEl = document.getElementById("modalP2Name");
+         const p1ScoreEl = document.getElementById("modalP1Score");
+         const p2ScoreEl = document.getElementById("modalP2Score");
+         const announcement = document.getElementById("modalAnnouncement");
+         const closeBtn = document.getElementById("modalCloseBtn");
+
+         p1NameEl.innerText = p1Name;
+         p2NameEl.innerText = p2Name;
+         p1ScoreEl.innerText = "0";
+         p2ScoreEl.innerText = "0";
+         announcement.style.display = "none";
+         closeBtn.style.display = "none";
+         
+         // Display and animate modal in
+         modal.style.display = "flex";
+         // trigger reflow
+         void modal.offsetWidth;
+         modal.classList.add("show");
+
+         let p1Count = 0;
+         let p2Count = 0;
+         const maxTime = 2500; // 2.5 seconds animation
+         const interval = 50; 
+         const steps = maxTime / interval;
+         let currentStep = 0;
+
+         // if both max scores are 0, we can just skip the counter
+         if (p1Max === 0 && p2Max === 0) {
+            finishModalAnimation(p1Max, p2Max, p1Name, p2Name);
+            return;
+         }
+
+         const timer = setInterval(() => {
+            currentStep++;
+            
+            // simple ease-out quad
+            const progress = currentStep / steps;
+            const easeOut = 1 - (1 - progress) * (1 - progress);
+
+            p1Count = Math.floor(easeOut * p1Max);
+            p2Count = Math.floor(easeOut * p2Max);
+
+            if (p1Count > p1Max) p1Count = p1Max;
+            if (p2Count > p2Max) p2Count = p2Max;
+
+            p1ScoreEl.innerText = p1Count;
+            p2ScoreEl.innerText = p2Count;
+
+            if (currentStep >= steps) {
+               clearInterval(timer);
+               // ensure exact max at end
+               p1ScoreEl.innerText = p1Max;
+               p2ScoreEl.innerText = p2Max;
+               
+               finishModalAnimation(p1Max, p2Max, p1Name, p2Name);
+            }
+         }, interval);
+      }
+
+      function finishModalAnimation(p1Score, p2Score, p1Name, p2Name) {
+         const announcement = document.getElementById("modalAnnouncement");
+         const closeBtn = document.getElementById("modalCloseBtn");
+
+         announcement.style.display = "block";
+         closeBtn.style.display = "inline-block";
+
+         if (p1Score > p2Score) {
+            announcement.innerText = `🎉 ${p1Name} Wins! 🎉`;
+            triggerConfetti();
+         } else if (p2Score > p1Score) {
+            announcement.innerText = `🎉 ${p2Name} Wins! 🎉`;
+            triggerConfetti();
+         } else {
+            announcement.innerText = "It's a Tie!";
+         }
+      }
+
+      function triggerConfetti() {
+         if (typeof confetti !== 'undefined') {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            function randomInRange(min, max) {
+               return Math.random() * (max - min) + min;
+            }
+
+            var interval = setInterval(function() {
+               var timeLeft = animationEnd - Date.now();
+
+               if (timeLeft <= 0) {
+                  return clearInterval(interval);
+               }
+
+               var particleCount = 50 * (timeLeft / duration);
+               confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+               confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+         }
       }
     </script>
   </body>
